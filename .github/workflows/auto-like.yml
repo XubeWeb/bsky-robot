@@ -14,7 +14,10 @@ on:
   # El robot se para solo al salir de la ventana horaria, asi que una vuelta
   # larga nunca se sale del horario aunque le sobre tiempo.
   schedule:
-    - cron: '5 6,12,18 * * *'
+    # Repartidas por la ventana (8-23 Madrid = 7-22 UTC en invierno) y
+    # muchas, porque GitHub ignora la mayoria. Antes eran tres y la primera,
+    # a las 6 UTC, caia FUERA de la ventana por diseño: nacia muerta.
+    - cron: '5 7,9,11,13,15,17,19,21 * * *' 
 
   workflow_dispatch:
     inputs:

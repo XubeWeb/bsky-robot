@@ -31,6 +31,21 @@ const force = String(FORCE).toLowerCase() === 'true';
 const RUN_MS = Math.max(1, Number(RUN_MINUTES) || 8) * 60_000;
 const startedAt = Date.now();
 
+// Cuanto falta para que abra la ventana horaria de ese robot, en ms. 0 si ya
+// esta abierta o si no tiene ventana.
+function msHastaLaVentana(bot) {
+  const ini = bot.active_hour_start, fin = bot.active_hour_end;
+  if (ini == null || fin == null || ini === fin) return 0;
+  const ahora = new Date(Date.now() + (bot.tz_offset_min || 0) * 60000);
+  const h = ahora.getUTCHours();
+  const dentro = ini < fin ? (h >= ini && h < fin) : (h >= ini || h < fin);
+  if (dentro) return 0;
+  const siguiente = new Date(ahora);
+  siguiente.setUTCHours(ini, 0, 0, 0);
+  if (siguiente <= ahora) siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+  return siguiente - ahora;
+}
+
 const log = (...a) => console.log(...a);
 const fail = (m) => { console.error('❌ ' + m); process.exit(1); };
 
@@ -52,6 +67,23 @@ const credOf = (handle) => accounts.find((a) => a.handle.replace(/^@/, '').toLow
     if (!credOf(bot.handle)) { log(`⚠️  @${bot.handle}: sin credenciales en BSKY_ACCOUNTS, lo salto.`); return false; }
     return true;
   });
+
+  // SI LLEGA JUSTO ANTES DE ABRIR, ESPERA.
+  //
+  // GitHub dispara el cron con horas de retraso, asi que una cita de las 7
+  // puede caer a las 7:58 — dos minutos antes de que abra la ventana. Antes
+  // eso tiraba la vuelta entera a la basura. Esperar un rato corto convierte
+  // esos fallos por los pelos en vueltas completas, y en un repositorio
+  // publico los minutos no se cuentan.
+  const ESPERA_MAX = 75 * 60_000;
+  for (const bot of pending) {
+    const abre = msHastaLaVentana(bot);
+    if (abre > 0 && abre <= ESPERA_MAX) {
+      log(`⏳ faltan ${Math.round(abre / 60000)} min para la ventana de @${bot.handle}. Espero.`);
+      await new Promise((r) => setTimeout(r, abre + 5000));
+      break;
+    }
+  }
 
   let any = false;
   for (const [i, bot] of pending.entries()) {
