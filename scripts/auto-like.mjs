@@ -75,7 +75,16 @@ const credOf = (handle) => accounts.find((a) => a.handle.replace(/^@/, '').toLow
   // eso tiraba la vuelta entera a la basura. Esperar un rato corto convierte
   // esos fallos por los pelos en vueltas completas, y en un repositorio
   // publico los minutos no se cuentan.
-  const ESPERA_MAX = 75 * 60_000;
+  // Cuatro horas, no 75 minutos. El 9 de diciembre la unica vuelta del dia
+  // cayo a las 6:35 y la ventana abria a las 8: faltaban 85 minutos, diez
+  // mas que el tope, asi que se fue a casa sin dar un solo like en todo el
+  // dia. El tope corto solo cubria "por los pelos", y GitHub no se retrasa
+  // por los pelos: se retrasa horas.
+  //
+  // Esperar sale gratis (repositorio publico) y el reloj del trabajo lo
+  // aguanta: `timeout-minutes` son 345 y la espera se descuenta del rato de
+  // dar likes, no se suma.
+  const ESPERA_MAX = 240 * 60_000;
   for (const bot of pending) {
     const abre = msHastaLaVentana(bot);
     if (abre > 0 && abre <= ESPERA_MAX) {
